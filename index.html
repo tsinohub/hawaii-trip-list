@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hawaii Trip — Packing &amp; To-Do List</title>
+<style>
+  :root {
+    --red-bg:   #f9dcdc;   /* not packed / not done */
+    --red-edge: #e07a7a;
+    --green-bg: #d7efd0;   /* done */
+    --green-edge:#6cb96a;
+    --ink: #2f3438;
+    --muted: #6b7378;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    padding: 30px 16px 70px;
+    font-family: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+    color: var(--ink);
+    background: #eef1f4;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap { max-width: 860px; margin: 0 auto; }
+
+  header h1 { margin: 0 0 4px; font-size: 1.7rem; letter-spacing: .2px; }
+  header p  { margin: 0; color: var(--muted); font-size: .95rem; }
+  .count-down { font-weight: 700; color: #c0563f; }
+
+  /* Toolbar / progress */
+  .toolbar {
+    display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
+    background: #fff; border: 1px solid #dfe4e8; border-radius: 12px;
+    padding: 13px 18px; margin: 18px 0 22px;
+    box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .stat { font-size: .9rem; color: var(--muted); }
+  .stat b { color: var(--ink); font-size: 1.05rem; }
+  .progress {
+    flex: 1 1 200px; min-width: 160px; height: 12px;
+    background: #e6eaee; border-radius: 20px; overflow: hidden; position: relative;
+  }
+  .progress > span {
+    position: absolute; inset: 0 auto 0 0; width: 0%;
+    background: linear-gradient(90deg, #e0a34e, var(--green-edge));
+    transition: width .3s ease;
+  }
+  button {
+    font: inherit; cursor: pointer; border-radius: 8px;
+    border: 1px solid #cfd6dc; background: #fff; color: var(--ink);
+    padding: 7px 13px; font-size: .85rem; transition: background .15s, border-color .15s;
+  }
+  button:hover { background: #f4f6f8; }
+
+  /* Categories */
+  .cat {
+    background: #fff; border: 1px solid #e2e7ec; border-radius: 12px;
+    margin-bottom: 18px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05);
+  }
+  .cat-head {
+    display: flex; align-items: center; gap: 12px;
+    padding: 13px 16px; background: #37474f; color: #fff;
+  }
+  .cat-head h2 {
+    margin: 0; font-size: 1rem; text-transform: uppercase;
+    letter-spacing: .05em; flex: 1 1 auto;
+  }
+  .cat-head .count {
+    font-size: .8rem; background: rgba(255,255,255,.18);
+    padding: 3px 9px; border-radius: 20px; font-variant-numeric: tabular-nums;
+  }
+  .cat-head .add {
+    background: rgba(255,255,255,.14); color: #fff; border-color: rgba(255,255,255,.35);
+  }
+  .cat-head .add:hover { background: rgba(255,255,255,.28); }
+
+  ul.items { list-style: none; margin: 0; padding: 10px 12px; display: grid; gap: 8px; }
+
+  li.item {
+    display: flex; align-items: center; gap: 12px;
+    padding: 10px 12px; border-radius: 9px;
+    background: var(--red-bg); border-left: 5px solid var(--red-edge);
+    transition: background .2s ease, border-color .2s ease;
+  }
+  li.item.done { background: var(--green-bg); border-left-color: var(--green-edge); }
+
+  li.item input[type="checkbox"] {
+    width: 21px; height: 21px; flex: 0 0 auto; cursor: pointer; accent-color: #4b8b49;
+  }
+  .txt {
+    flex: 1 1 auto; font-size: .95rem; line-height: 1.35; color: var(--ink);
+    outline: none; padding: 2px 3px; border-radius: 5px; min-height: 1.35em;
+    word-break: break-word;
+  }
+  .txt:focus { background: rgba(255,255,255,.85); box-shadow: 0 0 0 2px #9bbcd9; }
+  .txt:empty:before { content: attr(data-ph); color: #b06a6a; opacity: .7; }
+  li.item.done .txt { text-decoration: line-through; text-decoration-color: rgba(0,0,0,.35); color: #4c5b4a; }
+
+  .del {
+    flex: 0 0 auto; border: none; background: transparent; color: #b06a6a;
+    font-size: 1.15rem; line-height: 1; padding: 4px 7px; border-radius: 6px;
+  }
+  .del:hover { background: rgba(0,0,0,.06); color: #a33; }
+
+  footer { margin-top: 24px; font-size: .78rem; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>Hawaii Trip &#127796;</h1>
+    <p>Departure: <b>July 26, 2026</b> &nbsp;&middot;&nbsp; <span class="count-down" id="countdown"></span></p>
+  </header>
+
+  <div class="toolbar">
+    <div class="stat">Packed / done <b><span id="packed">0</span>/<span id="grand">0</span></b></div>
+    <div class="progress" title="Overall progress"><span id="bar"></span></div>
+    <button id="reset">Reset list</button>
+  </div>
+
+  <div id="board"><!-- categories injected by JS --></div>
+
+  <footer>Tip: rows are light red until you tick them, then turn green. Use <b>+ Add item</b> to add a row, and the <b>&times;</b> to remove one. Everything is saved automatically in this browser.</footer>
+</div>
+
+<script>
+/* ---------- Seed data ---------- */
+const SEED = [
+  { title: "Must-haves for the trip", items: [
+    "IDs",
+    "Credit cards",
+    "Wallets",
+    "Ellis Microsoft badge",
+    "Medical insurance cards",
+    "Water bottles",
+  ]},
+  { title: "Hygiene & pharma", items: [
+    "Toothbrushes (kids & grown-ups)",
+    "Toothpaste",
+    "Diapers",
+    "Baby wipes",
+    "Eleni's diaper cream",
+    "Ellis creams",
+    "Period underwear",
+    "Mosquito spray",
+    "Sunscreen",
+  ]},
+  { title: "Emergency", items: [
+    "Tylenol (adults & kids)",
+    "Eye ointment",
+    "Headache pills — Ellie, Cat",
+    "Bandages",
+  ]},
+  { title: "Kids", items: [
+    "Hiking carrier for Yoni & Eleni",
+    "Pack & play",
+    "Booster seat — Daniel",
+    "Old booster (Daniel's) — Yoni",
+    "Car seat — Eleni",
+    "Water bottles",
+    "Stroller for Eleni",
+  ]},
+  { title: "Hiking", items: [
+    "Waterproof shoes",
+    "Rain jackets",
+    "Hats",
+    "Small day bag for short hikes (Cotopaxi)",
+    "Leatherman",
+    "Petzl flashlight + spare batteries",
+    "Waterproof bag for valuables",
+  ]},
+  { title: "Clothing", items: [
+    "Mom — 5 underwear, 4 socks, 5 shirts, 5 shorts, 1 jacket (high-altitude), 1 long pants",
+    "Dad — 5 underwear, 4 socks, 5 shirts, 5 shorts, 1 jacket (high-altitude), 1 long pants",
+    "Yoni — 5 underwear, 4 socks, 5 shirts, 5 shorts, 1 jacket (high-altitude), 1 long pants",
+    "Daniel — 5 underwear, 4 socks, 5 shirts, 5 shorts, 1 jacket (high-altitude), 1 long pants",
+    "Eleni — same set + extra warm clothing",
+    "Long pajamas for the kids",
+  ]},
+  { title: "Sea", items: [
+    "Swimwear — Dad, Yoni, Daniel, Eleni",
+    "Mom's bathing suit",
+    "Snorkel, mask & fins — Daniel & Dad",
+    "Zula beach tent",
+    "Zula beach mat",
+    "Beach games for kids (buckets, shovels, frisbee, etc.)",
+    "Costco soft cooler bag",
+  ]},
+  { title: "To-do before the trip", items: [
+    "Online check-in for flights",
+    "Confirm car rental",
+    "Confirm accommodation",
+    "Charge power banks & devices",
+    "Download offline maps",
+  ]},
+];
+
+const KEY = "hawaiiTripList_v1";
+let uidn = 0;
+function uid(){ return "i" + Date.now().toString(36) + (uidn++).toString(36); }
+function esc(s){ return String(s).replace(/[&<>"]/g, c => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" }[c])); }
+
+function seedModel(){
+  return SEED.map(c => ({
+    id: uid(), title: c.title,
+    items: c.items.map(t => ({ id: uid(), text: t, checked: false }))
+  }));
+}
+function save(){ try { localStorage.setItem(KEY, JSON.stringify(model)); } catch(e){} }
+function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
+
+let model = load() || seedModel();
+
+/* ---------- Lookup helpers ---------- */
+function findCat(id){ return model.find(c => c.id === id); }
+function findItem(id){
+  for (const c of model) { const it = c.items.find(i => i.id === id); if (it) return it; }
+  return null;
+}
+
+/* ---------- Render ---------- */
+const board = document.getElementById("board");
+
+function render(){
+  board.innerHTML = model.map(cat => `
+    <section class="cat" data-id="${cat.id}">
+      <div class="cat-head">
+        <h2>${esc(cat.title)}</h2>
+        <span class="count">0/0</span>
+        <button class="add" type="button">+ Add item</button>
+      </div>
+      <ul class="items">
+        ${cat.items.map(it => `
+          <li class="item${it.checked ? " done" : ""}" data-id="${it.id}">
+            <input type="checkbox" ${it.checked ? "checked" : ""} aria-label="Done">
+            <span class="txt" contenteditable="true" data-ph="New item…">${esc(it.text)}</span>
+            <button class="del" type="button" title="Remove">&times;</button>
+          </li>`).join("")}
+      </ul>
+    </section>`).join("");
+  updateProgress();
+}
+
+function updateProgress(){
+  let total = 0, done = 0;
+  model.forEach(cat => {
+    const ct = cat.items.length;
+    const cd = cat.items.filter(i => i.checked).length;
+    total += ct; done += cd;
+    const el = board.querySelector(`section[data-id="${cat.id}"] .count`);
+    if (el) el.textContent = cd + "/" + ct;
+  });
+  document.getElementById("packed").textContent = done;
+  document.getElementById("grand").textContent = total;
+  document.getElementById("bar").style.width = total ? (done / total * 100) + "%" : "0%";
+}
+
+/* ---------- Interactions (event delegation) ---------- */
+board.addEventListener("change", e => {
+  if (!e.target.matches('input[type="checkbox"]')) return;
+  const li = e.target.closest("li.item");
+  const it = findItem(li.dataset.id);
+  if (!it) return;
+  it.checked = e.target.checked;
+  li.classList.toggle("done", it.checked);
+  save(); updateProgress();
+});
+
+board.addEventListener("input", e => {
+  if (!e.target.matches(".txt")) return;
+  const li = e.target.closest("li.item");
+  const it = findItem(li.dataset.id);
+  if (it) { it.text = e.target.textContent; save(); }
+});
+
+board.addEventListener("keydown", e => {
+  if (e.target.matches(".txt") && e.key === "Enter") { e.preventDefault(); e.target.blur(); }
+});
+
+board.addEventListener("click", e => {
+  if (e.target.matches(".add")) {
+    const cat = findCat(e.target.closest("section").dataset.id);
+    const item = { id: uid(), text: "", checked: false };
+    cat.items.push(item);
+    save(); render();
+    const el = board.querySelector(`li[data-id="${item.id}"] .txt`);
+    if (el) el.focus();
+  }
+  if (e.target.matches(".del")) {
+    const li = e.target.closest("li.item");
+    const cat = findCat(li.closest("section").dataset.id);
+    cat.items = cat.items.filter(i => i.id !== li.dataset.id);
+    save(); render();
+  }
+});
+
+document.getElementById("reset").addEventListener("click", () => {
+  if (!confirm("Reset the whole list back to the original items? This clears your checks and any rows you added.")) return;
+  model = seedModel(); save(); render();
+});
+
+/* ---------- Countdown ---------- */
+(function(){
+  const trip = new Date(2026, 6, 26); trip.setHours(0,0,0,0);
+  const now = new Date(); now.setHours(0,0,0,0);
+  const d = Math.round((trip - now) / 86400000);
+  const el = document.getElementById("countdown");
+  el.textContent = d > 1 ? d + " days to go" : d === 1 ? "1 day to go!" : d === 0 ? "Today — aloha! \u2708\uFE0F" : "Enjoy the trip! \u2708\uFE0F";
+})();
+
+render();
+</script>
+</body>
+</html>
