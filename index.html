@@ -4,6 +4,17 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Hawaii Trip — Packing &amp; To-Do List</title>
+<!--
+  ============================================================
+  SHARED SYNC SETUP (do this once) — see the 5 steps you were given:
+  1) console.firebase.google.com  → Add project (skip Analytics).
+  2) Build → Realtime Database → Create database → Start in test mode.
+  3) Project settings → Your apps → Web (</>) → register → copy the config.
+  4) Paste the values into FIREBASE_CONFIG below (keep databaseURL!).
+  5) In Realtime Database → Rules, paste:  { "rules": { ".read": true, ".write": true } }
+  Until you paste a real config, the page still works — but only on this device.
+  ============================================================
+-->
 <style>
   :root {
     --red-bg:   #f9dcdc;   /* not packed / not done */
@@ -23,12 +34,10 @@
     -webkit-font-smoothing: antialiased;
   }
   .wrap { max-width: 860px; margin: 0 auto; }
-
   header h1 { margin: 0 0 4px; font-size: 1.7rem; letter-spacing: .2px; }
   header p  { margin: 0; color: var(--muted); font-size: .95rem; }
   .count-down { font-weight: 700; color: #c0563f; }
 
-  /* Toolbar / progress */
   .toolbar {
     display: flex; flex-wrap: wrap; align-items: center; gap: 14px;
     background: #fff; border: 1px solid #dfe4e8; border-radius: 12px;
@@ -53,7 +62,11 @@
   }
   button:hover { background: #f4f6f8; }
 
-  /* Categories */
+  .sync { font-size: .78rem; font-weight: 700; padding: 4px 10px; border-radius: 20px;
+          background: #eef1f4; color: #6b7378; border: 1px solid #dfe4e8; white-space: nowrap; }
+  .sync.ok  { background: var(--green-bg); color: #2f6b2f; border-color: #b5e0ac; }
+  .sync.off { background: var(--red-bg);   color: #a33;    border-color: #e6b3b3; }
+
   .cat {
     background: #fff; border: 1px solid #e2e7ec; border-radius: 12px;
     margin-bottom: 18px; overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.05);
@@ -116,59 +129,50 @@
   <div class="toolbar">
     <div class="stat">Packed / done <b><span id="packed">0</span>/<span id="grand">0</span></b></div>
     <div class="progress" title="Overall progress"><span id="bar"></span></div>
+    <span class="sync" id="sync">…</span>
     <button id="reset">Reset list</button>
   </div>
 
   <div id="board"><!-- categories injected by JS --></div>
 
-  <footer>Tip: rows are light red until you tick them, then turn green. Use <b>+ Add item</b> to add a row, and the <b>&times;</b> to remove one. Everything is saved automatically in this browser.</footer>
+  <footer>Tip: rows are light red until you tick them, then turn green. Use <b>+ Add item</b> to add a row, and the <b>&times;</b> to remove one. Checks now sync live between phones when <b>☁︎ Synced</b> is shown.</footer>
 </div>
 
+<!-- Firebase (shared live sync). Loads from Google's CDN; needs internet the first time. -->
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.5/firebase-database-compat.js"></script>
+
 <script>
-/* ---------- Seed data ---------- */
+/* ===== 1) PASTE YOUR FIREBASE CONFIG HERE ===== */
+const FIREBASE_CONFIG = {
+  apiKey:      "AIzaSyDx1K8T5orgfXrXNu9PiTOC5kktEoPOqgk",
+  authDomain:  "maui-item-list.firebaseapp.com",
+  databaseURL: "https://maui-item-list-default-rtdb.firebaseio.com",
+  projectId:   "maui-item-list",
+  appId:       "1:1001186900371:web:8d41aefb22669eaa0ad066"
+};
+const LIST_PATH = "lists/hawaii-2026";   // both phones share this path
+
+/* ---------- Seed data (used only the first time / on reset) ---------- */
 const SEED = [
   { title: "Must-haves for the trip", items: [
-    "IDs",
-    "Credit cards",
-    "Wallets",
-    "Ellis Microsoft badge",
-    "Medical insurance cards",
-    "Water bottles",
+    "IDs", "Credit cards", "Wallets", "Ellis Microsoft badge",
+    "Medical insurance cards", "Water bottles",
   ]},
   { title: "Hygiene & pharma", items: [
-    "Toothbrushes (kids & grown-ups)",
-    "Toothpaste",
-    "Diapers",
-    "Baby wipes",
-    "Eleni's diaper cream",
-    "Ellis creams",
-    "Period underwear",
-    "Mosquito spray",
-    "Sunscreen",
+    "Toothbrushes (kids & grown-ups)", "Toothpaste", "Diapers", "Baby wipes",
+    "Eleni's diaper cream", "Ellis creams", "Period underwear", "Mosquito spray", "Sunscreen",
   ]},
   { title: "Emergency", items: [
-    "Tylenol (adults & kids)",
-    "Eye ointment",
-    "Headache pills — Ellie, Cat",
-    "Bandages",
+    "Tylenol (adults & kids)", "Eye ointment", "Headache pills — Ellie, Cat", "Bandages",
   ]},
   { title: "Kids", items: [
-    "Hiking carrier for Yoni & Eleni",
-    "Pack & play",
-    "Booster seat — Daniel",
-    "Old booster (Daniel's) — Yoni",
-    "Car seat — Eleni",
-    "Water bottles",
-    "Stroller for Eleni",
+    "Hiking carrier for Yoni & Eleni", "Pack & play", "Booster seat — Daniel",
+    "Old booster (Daniel's) — Yoni", "Car seat — Eleni", "Water bottles", "Stroller for Eleni",
   ]},
   { title: "Hiking", items: [
-    "Waterproof shoes",
-    "Rain jackets",
-    "Hats",
-    "Small day bag for short hikes (Cotopaxi)",
-    "Leatherman",
-    "Petzl flashlight + spare batteries",
-    "Waterproof bag for valuables",
+    "Waterproof shoes", "Rain jackets", "Hats", "Small day bag for short hikes (Cotopaxi)",
+    "Leatherman", "Petzl flashlight + spare batteries", "Waterproof bag for valuables",
   ]},
   { title: "Clothing", items: [
     "Mom — 5 underwear, 4 socks, 5 shirts, 5 shorts, 1 jacket (high-altitude), 1 long pants",
@@ -179,20 +183,13 @@ const SEED = [
     "Long pajamas for the kids",
   ]},
   { title: "Sea", items: [
-    "Swimwear — Dad, Yoni, Daniel, Eleni",
-    "Mom's bathing suit",
-    "Snorkel, mask & fins — Daniel & Dad",
-    "Zula beach tent",
-    "Zula beach mat",
-    "Beach games for kids (buckets, shovels, frisbee, etc.)",
-    "Costco soft cooler bag",
+    "Swimwear — Dad, Yoni, Daniel, Eleni", "Mom's bathing suit",
+    "Snorkel, mask & fins — Daniel & Dad", "Zula beach tent", "Zula beach mat",
+    "Beach games for kids (buckets, shovels, frisbee, etc.)", "Costco soft cooler bag",
   ]},
   { title: "To-do before the trip", items: [
-    "Online check-in for flights",
-    "Confirm car rental",
-    "Confirm accommodation",
-    "Charge power banks & devices",
-    "Download offline maps",
+    "Online check-in for flights", "Confirm car rental", "Confirm accommodation",
+    "Charge power banks & devices", "Download offline maps",
   ]},
 ];
 
@@ -207,15 +204,25 @@ function seedModel(){
     items: c.items.map(t => ({ id: uid(), text: t, checked: false }))
   }));
 }
-function save(){ try { localStorage.setItem(KEY, JSON.stringify(model)); } catch(e){} }
+function cache(){ try { localStorage.setItem(KEY, JSON.stringify(model)); } catch(e){} }
 function load(){ try { return JSON.parse(localStorage.getItem(KEY)); } catch(e){ return null; } }
+
+/* ---------- Firebase init (optional; page still works without it) ---------- */
+let cloud = false, listRef = null;
+try {
+  if (window.firebase && FIREBASE_CONFIG.databaseURL && FIREBASE_CONFIG.databaseURL.indexOf("PASTE") < 0) {
+    firebase.initializeApp(FIREBASE_CONFIG);
+    listRef = firebase.database().ref(LIST_PATH);
+    cloud = true;
+  }
+} catch (e) { cloud = false; listRef = null; }
 
 let model = load() || seedModel();
 
 /* ---------- Lookup helpers ---------- */
 function findCat(id){ return model.find(c => c.id === id); }
 function findItem(id){
-  for (const c of model) { const it = c.items.find(i => i.id === id); if (it) return it; }
+  for (const c of model) { const it = (c.items||[]).find(i => i.id === id); if (it) return it; }
   return null;
 }
 
@@ -231,7 +238,7 @@ function render(){
         <button class="add" type="button">+ Add item</button>
       </div>
       <ul class="items">
-        ${cat.items.map(it => `
+        ${(cat.items||[]).map(it => `
           <li class="item${it.checked ? " done" : ""}" data-id="${it.id}">
             <input type="checkbox" ${it.checked ? "checked" : ""} aria-label="Done">
             <span class="txt" contenteditable="true" data-ph="New item…">${esc(it.text)}</span>
@@ -245,8 +252,9 @@ function render(){
 function updateProgress(){
   let total = 0, done = 0;
   model.forEach(cat => {
-    const ct = cat.items.length;
-    const cd = cat.items.filter(i => i.checked).length;
+    const items = cat.items || [];
+    const ct = items.length;
+    const cd = items.filter(i => i.checked).length;
     total += ct; done += cd;
     const el = board.querySelector(`section[data-id="${cat.id}"] .count`);
     if (el) el.textContent = cd + "/" + ct;
@@ -256,7 +264,62 @@ function updateProgress(){
   document.getElementById("bar").style.width = total ? (done / total * 100) + "%" : "0%";
 }
 
-/* ---------- Interactions (event delegation) ---------- */
+/* ---------- Remote apply (surgical when possible, so typing/scroll survive) ---------- */
+function normalize(d){
+  const arr = Array.isArray(d) ? d : Object.values(d || {});
+  arr.forEach(c => { if (!Array.isArray(c.items)) c.items = c.items ? Object.values(c.items) : []; });
+  return arr;
+}
+function sameStructure(a, b){
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i = 0; i < a.length; i++){
+    const ai = a[i].items || [], bi = b[i].items || [];
+    if (ai.length !== bi.length) return false;
+    for (let j = 0; j < ai.length; j++) if (ai[j].id !== bi[j].id) return false;
+  }
+  return true;
+}
+function refreshDom(){
+  model.forEach(cat => (cat.items||[]).forEach(it => {
+    const li = board.querySelector(`li[data-id="${it.id}"]`);
+    if (!li) return;
+    const cb = li.querySelector('input[type="checkbox"]');
+    if (cb && cb.checked !== it.checked) cb.checked = it.checked;
+    li.classList.toggle("done", it.checked);
+    const txt = li.querySelector(".txt");
+    if (txt && document.activeElement !== txt && txt.textContent !== it.text) txt.textContent = it.text;
+  }));
+  updateProgress();
+}
+function applyRemote(data){
+  if (sameStructure(model, data)) { model = data; refreshDom(); }
+  else { model = data; render(); }
+  cache();
+}
+
+/* ---------- Save (cache locally + push to shared cloud) ---------- */
+function save(){
+  cache();
+  if (cloud && listRef) listRef.set(model).catch(()=>{});
+}
+let txtTimer = null;
+function saveTextSoon(){
+  cache();
+  if (!cloud || !listRef) return;
+  clearTimeout(txtTimer);
+  txtTimer = setTimeout(() => listRef.set(model).catch(()=>{}), 500);
+}
+
+/* ---------- Sync status pill ---------- */
+function setStatus(kind){
+  const el = document.getElementById("sync");
+  if (!el) return;
+  if (kind === "synced")      { el.className = "sync ok";  el.textContent = "☁︎ Synced"; }
+  else if (kind === "connecting"){ el.className = "sync";  el.textContent = "☁︎ Connecting…"; }
+  else                        { el.className = "sync off"; el.textContent = "This device only"; }
+}
+
+/* ---------- Interactions ---------- */
 board.addEventListener("change", e => {
   if (!e.target.matches('input[type="checkbox"]')) return;
   const li = e.target.closest("li.item");
@@ -271,7 +334,7 @@ board.addEventListener("input", e => {
   if (!e.target.matches(".txt")) return;
   const li = e.target.closest("li.item");
   const it = findItem(li.dataset.id);
-  if (it) { it.text = e.target.textContent; save(); }
+  if (it) { it.text = e.target.textContent; saveTextSoon(); }
 });
 
 board.addEventListener("keydown", e => {
@@ -296,7 +359,7 @@ board.addEventListener("click", e => {
 });
 
 document.getElementById("reset").addEventListener("click", () => {
-  if (!confirm("Reset the whole list back to the original items? This clears your checks and any rows you added.")) return;
+  if (!confirm("Reset the whole list back to the original items? This clears everyone's checks and any rows added.")) return;
   model = seedModel(); save(); render();
 });
 
@@ -309,7 +372,20 @@ document.getElementById("reset").addEventListener("click", () => {
   el.textContent = d > 1 ? d + " days to go" : d === 1 ? "1 day to go!" : d === 0 ? "Today — aloha! \u2708\uFE0F" : "Enjoy the trip! \u2708\uFE0F";
 })();
 
+/* ---------- Boot ---------- */
 render();
+
+if (cloud && listRef) {
+  setStatus("connecting");
+  listRef.on("value", snap => {
+    const data = snap.val();
+    if (data == null) { listRef.transaction(cur => cur == null ? model : cur); return; } // seed once if empty
+    applyRemote(normalize(data));
+  }, () => setStatus("local"));
+  firebase.database().ref(".info/connected").on("value", s => setStatus(s.val() ? "synced" : "connecting"));
+} else {
+  setStatus("local");
+}
 </script>
 </body>
 </html>
